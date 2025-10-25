@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar Panel Curve Visualizer</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<style>
+:root {
+  --bg1: #1a0033;
+  --bg2: #0a001a;
+  --card: #1c1c2e;
+  --accent1: #ff8c42;
+  --accent2: #00ffff;
+  --text: #f3f4f6;
+  --muted: #a1a1aa;
+  font-family: "Poppins", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(135deg, var(--bg1), var(--bg2));
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.container {
+  max-width: 1100px;
+  margin: auto;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+header h1 {
+  color: var(--accent2);
+  font-size: 2em;
+  margin: 0;
+}
+
+header p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.controls, .graphs {
+  background: var(--card);
+  border-radius: 15px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 0 15px rgba(255,255,255,0.1);
+}
+
+label {
+  font-size: 14px;
+  color: var(--accent2);
+}
+
+input[type=number], input[type=range] {
+  width: 100%;
+  margin: 5px 0 15px;
+  border-radius: 8px;
+  border: none;
+  padding: 6px;
+  outline: none;
+  background: #2c2c44;
+  color: var(--text);
+}
+
+button {
+  background: var(--accent1);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+button:hover {
+  background: #ffb56b;
+}
+
+canvas {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 0 12px rgba(0,255,255,0.3);
+}
+
+.description-box {
+  background: var(--card);
+  border-radius: 15px;
+  padding: 15px;
+  color: var(--text);
+  box-shadow: 0 0 10px rgba(0,255,255,0.2);
+}
+
+textarea {
+  width: 100%;
+  height: 120px;
+  background: #2c2c44;
+  color: var(--text);
+  border: none;
+  border-radius: 10px;
+  padding: 10px;
+  resize: none;
+  outline: none;
+}
+
+.performance {
+  background: linear-gradient(90deg, var(--accent2), var(--accent1));
+  color: #000;
+  padding: 10px;
+  border-radius: 8px;
+  margin-top: 15px;
+  text-align: center;
+  font-weight: 600;
+  box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <header>
+    <h1>Solar Panel I–V & P–V Curve Visualizer</h1>
+    <p>Visualize the characteristic curves of a photovoltaic panel and analyze performance parameters.</p>
+  </header>
+
+  <div class="controls">
+    <label>Short-circuit Current (Isc) [A]</label>
+    <input id="isc" type="number" value="8" step="0.1">
+    
+    <label>Open-circuit Voltage (Voc) [V]</label>
+    <input id="voc" type="number" value="36" step="0.1">
+    
+    <label>Curve Exponent (k)</label>
+    <input id="k" type="number" value="2.2" step="0.1">
+    
+    <label>Irradiance (W/m²)</label>
+    <input id="irr" type="number" value="1000" step="50">
+
+    <button onclick="generate()">Generate Curves</button>
+
+    <div class="performance" id="performance">
+      MPP: — | Fill Factor: — | Efficiency: —
+    </div>
+  </div>
+
+  <div class="graphs">
+    <canvas id="ivChart" height="250"></canvas>
+    <br>
+    <canvas id="pvChart" height="250"></canvas>
+  </div>
+
+  <div class="description-box">
+    <h3 style="color: var(--accent1); margin-bottom: 10px;">Graph Description</h3>
+    <textarea id="graphDescription" placeholder="Enter your description or observations here..."></textarea>
+  </div>
+</div>
+
+<script>
+let ivChart, pvChart;
+
+function generate() {
+  const Isc = parseFloat(document.getElementById("isc").value);
+  const Voc = parseFloat(document.getElementById("voc").value);
+  const k = parseFloat(document.getElementById("k").value);
+  const irr = parseFloat(document.getElementById("irr").value);
+
+  const voltage = [];
+  const current = [];
+  const power = [];
+
+  for (let v = 0; v <= Voc; v += Voc / 50) {
+    let i = Isc * (1 - Math.pow(v / Voc, k)) * (irr / 1000);
+    if (i < 0) i = 0;
+    voltage.push(v.toFixed(2));
+    current.push(i.toFixed(2));
+    power.push((v * i).toFixed(2));
+  }
+
+  const Pmax = Math.max(...power);
+  const idx = power.indexOf(Pmax);
+  const Vmp = voltage[idx];
+  const Imp = current[idx];
+  const FF = (Pmax / (Voc * Isc)) * 100;
+  const Efficiency = (Pmax / irr) * 100;
+
+  document.getElementById("performance").innerHTML =
+    `MPP: ${Pmax.toFixed(2)}W @ ${Vmp}V, ${Imp}A | Fill Factor: ${FF.toFixed(2)}% | Efficiency: ${Efficiency.toFixed(2)}%`;
+
+  const ctxIV = document.getElementById("ivChart").getContext("2d");
+  const ctxPV = document.getElementById("pvChart").getContext("2d");
+
+  if (ivChart) ivChart.destroy();
+  if (pvChart) pvChart.destroy();
+
+  ivChart = new Chart(ctxIV, {
+    type: "line",
+    data: {
+      labels: voltage,
+      datasets: [{
+        label: "I–V Curve",
+        data: current,
+        borderColor: "rgba(0,255,255,0.8)",
+        backgroundColor: "rgba(0,255,255,0.2)",
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      scales: {
+        x: { title: { display: true, text: "Voltage (V)" } },
+        y: { title: { display: true, text: "Current (A)" } }
+      }
+    }
+  });
+
+  pvChart = new Chart(ctxPV, {
+    type: "line",
+    data: {
+      labels: voltage,
+      datasets: [{
+        label: "P–V Curve",
+        data: power,
+        borderColor: "rgba(255,140,66,0.9)",
+        backgroundColor: "rgba(255,140,66,0.3)",
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: {
+      scales: {
+        x: { title: { display: true, text: "Voltage (V)" } },
+        y: { title: { display: true, text: "Power (W)" } }
+      }
+    }
+  });
+
+  // Auto description generation
+  document.getElementById("graphDescription").value =
+    `The I–V curve shows that as voltage increases, current decreases non-linearly, ` +
+    `and the P–V curve indicates the maximum power point (MPP) at ${Vmp}V and ${Imp}A ` +
+    `with a peak power of ${Pmax.toFixed(2)}W. The fill factor is ${FF.toFixed(1)}%, and the ` +
+    `efficiency under ${irr} W/m² irradiance is ${Efficiency.toFixed(1)}%.`;
+}
+
+window.onload = generate;
+</script>
+</body>
+</html>
